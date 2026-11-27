@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("USER") // ADMIN | USER
+  referralCode String   @unique
+  sponsorId    String?
+  sponsor      User?    @relation("SponsorTree", fields: [sponsorId], references: [id])
+  referrals    User[]   @relation("SponsorTree")
+  isActive     Boolean  @default(true)
+  kycStatus    String   @default("VERIFIED") // PENDING | VERIFIED | REJECTED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  placement               PlacementNode?
+  userPackages            UserPackage[]
+  businessVolumeEntries   BusinessVolumeLedger[]
+  wallet                  Wallet?
+  walletTransactions      WalletTransaction[]
+  withdrawals             Withdrawal[]
+  commissionsEarned       CommissionTransaction[] @relation("BeneficiaryCommissions")
+  commissionsGenerated    CommissionTransaction[] @relation("SourceCommissions")
+  userRanks               UserRank[]
+
+  @@index([sponsorId])
+  @@index([referralCode])
+}
+
+model PlacementNode {
+  id        String          @id @default(uuid())
+  userId    String          @unique
+  user      User            @relation(fields: [userId], references: [id])
+  parentId  String?
+  parent    PlacementNode?  @relation("PlacementTree", fields: [parentId], references: [id])
+  children  PlacementNode[] @relation("PlacementTree")
+  side      String?         // LEFT | RIGHT
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([parentId, side])
+  @@index([parentId])
+}
+
+model Package {
+  id                String        @id @default(uuid())
+  name              String        @unique
+  amount            Float
+  monthlyRoiPercent Float
+  description       String        @default("")
+  isActive          Boolean       @default(true)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  userPackages      UserPackage[]
+}
+
+model UserPackage {
+  id                String                 @id @default(uuid())
+  userId            String
+  user              User                   @relation(fields: [userId], references: [id])
+  packageId         String
+  package           Package                @relation(fields: [packageId], references: [id])
+  amount            Float
+  monthlyRoiPercent Float
+  status            String                 @default("PENDING") // PENDING | ACTIVE | CANCELLED
+  activatedAt       DateTime?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  bvLedger          BusinessVolumeLedger?
+
+  @@index([userId])
+  @@index([status])
+}
+
+model BusinessVolumeLedger {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+  userPackageId String      @unique
+  userPackage   UserPackage @relation(fields: [userPackageId], references: [id])
+  amount        Float
+  createdAt     DateTime    @default(now())
+
+  @@index([userId])
+}
+
+model CommissionRule {
+  id         String   @id @default(uuid())
+  key        String   @unique
+  type       String   // DIRECT_SPONSOR | GENERATION_BONUS | LEVEL_ROI | SYSTEM_CONFIG
+  level      Int      @default(0)
+  percentage Float
+  label      String
+  isActive   Boolean  @default(true)
+  updatedAt  DateTime @updatedAt
+}
+
+model CommissionTransaction {
+  id              String   @id @default(uuid())
+  beneficiaryId   String
+  beneficiary     User     @relation("BeneficiaryCommissions", fields: [beneficiaryId], references: [id])
+  sourceUserId    String
+  sourceUser      User     @relation("SourceCommissions", fields: [sourceUserId], references: [id])
+  sourcePackageId String?
+  type            String   // TRADING_PROFIT | DIRECT_SPONSOR | GENERATION_BONUS | LEVEL_ROI | REWARD
+  level           Int?
+  baseAmount      Float
+  percentage      Float
+  amount          Float
+  status          String   @default("APPROVED") // PENDING | APPROVED | REVERSED
+  reversedFromId  String?
+  note            String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([beneficiaryId])
+  @@index([sourceUserId])
+  @@index([type])
+  @@index([status])
+}
+
+model Wallet {
+  id                     String   @id @default(uuid())
+  userId                 String   @unique
+  user                   User     @relation(fields: [userId], references: [id])
+  tradingProfitBalance   Float    @default(0)
+  directSponsorBalance   Float    @default(0)
+  generationBonusBalance Float    @default(0)
+  levelRoiBalance        Float    @default(0)
+  rewardsBalance         Float    @default(0)
+  totalEarned            Float    @default(0)
+  totalWithdrawn         Float    @default(0)
+  availableBalance       Float    @default(0)
+  updatedAt              DateTime @updatedAt
+
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id           String   @id @default(uuid())
+  walletId     String
+  wallet       Wallet   @relation(fields: [walletId], references: [id])
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  type         String   // CREDIT | DEBIT | REVERSAL | REFUND
+  category     String   // TRADING_PROFIT | DIRECT_SPONSOR | GENERATION_BONUS | LEVEL_ROI | REWARD | WITHDRAWAL | WITHDRAWAL_REFUND
+  amount       Float
+  balanceAfter Float
+  referenceId  String?
+  description  String   @default("")
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([walletId])
+}
+
+model Withdrawal {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  grossAmount     Float
+  adminFeePercent Float
+  adminFeeAmount  Float
+  netAmount       Float
+  payoutMethod    String    @default("Bank Transfer")
+  payoutDetails   String    @default("")
+  status          String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  adminNote       String    @default("")
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Rank {
+  id             String     @id @default(uuid())
+  name           String     @unique
+  minTotalVolume Float
+  minSideRatio   Float      @default(0.6)
+  rewardAmount   Float
+  badgeColor     String     @default("#3B82F6")
+  sortOrder      Int        @default(1)
+  isActive       Boolean    @default(true)
+  userRanks      UserRank[]
+}
+
+model UserRank {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  rankId      String
+  rank        Rank     @relation(fields: [rankId], references: [id])
+  leftVolume  Float
+  rightVolume Float
+  totalVolume Float
+  rewardPaid  Float
+  achievedAt  DateTime @default(now())
+
+  @@unique([userId, rankId])
+  @@index([userId])
+}
+
+model TradingRecord {
+  id                     String   @id @default(uuid())
+  cycleName              String
+  notes                  String   @default("")
+  distributedCount       Int      @default(0)
+  totalDistributedAmount Float    @default(0)
+  createdById            String
+  createdAt              DateTime @default(now())
+}
+
+model CommissionLog {
+  id        String   @id @default(uuid())
+  action    String
+  details   String
+  actorId   String?
+  createdAt DateTime @default(now())
+}
+
