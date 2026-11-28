@@ -131,6 +131,7 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
@@ -145,6 +146,7 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
             <input
               type="password"
               required
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 6 characters"
