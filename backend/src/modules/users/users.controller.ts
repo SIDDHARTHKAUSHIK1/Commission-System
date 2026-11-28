@@ -4,11 +4,12 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { IsBoolean, IsEnum } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -23,6 +24,20 @@ class ToggleActiveDto {
 class UpdateKycDto {
   @IsEnum(['PENDING', 'VERIFIED', 'REJECTED'])
   kycStatus: KycStatus;
+}
+
+class SubmitKycDto {
+  @IsString()
+  @MinLength(2)
+  documentType: string;
+
+  @IsString()
+  @MinLength(3)
+  documentNumber: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 @Controller('users')
@@ -50,6 +65,16 @@ export class UsersController {
   @Get('my-ranks')
   getMyRanks(@Req() req: any) {
     return this.usersService.getMyRanks(req.user.id);
+  }
+
+  @Post('kyc')
+  submitKyc(@Req() req: any, @Body() dto: SubmitKycDto) {
+    return this.usersService.submitKyc(
+      req.user.id,
+      dto.documentType,
+      dto.documentNumber,
+      dto.notes || '',
+    );
   }
 
   @Get('admin/all')

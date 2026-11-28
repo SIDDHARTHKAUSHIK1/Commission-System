@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   IsBoolean,
+  IsEnum,
   IsNumber,
   IsOptional,
   IsString,
@@ -37,6 +38,10 @@ class CreateRankDto {
   @IsNumber()
   @Min(0)
   rewardAmount: number;
+
+  @IsOptional()
+  @IsString()
+  perkDescription?: string;
 
   @IsOptional()
   @IsString()
@@ -69,8 +74,17 @@ class UpdateRankDto {
   rewardAmount?: number;
 
   @IsOptional()
+  @IsString()
+  perkDescription?: string;
+
+  @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+}
+
+class UpdateUserRankPerkDto {
+  @IsEnum(['NONE', 'PENDING', 'FULFILLED'])
+  perkStatus: 'NONE' | 'PENDING' | 'FULFILLED';
 }
 
 @Controller('admin')
@@ -97,5 +111,18 @@ export class AdminController {
   @Patch('ranks/:id')
   updateRank(@Param('id') id: string, @Body() dto: UpdateRankDto) {
     return this.adminService.updateRank(id, dto);
+  }
+
+  @Get('rank-achievements')
+  getRankAchievements() {
+    return this.adminService.getRankAchievements();
+  }
+
+  @Patch('user-ranks/:id/perk')
+  updateUserRankPerk(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserRankPerkDto,
+  ) {
+    return this.adminService.updateUserRankPerk(id, dto.perkStatus);
   }
 }

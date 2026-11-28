@@ -14,6 +14,7 @@ export interface RankRewardEvaluation {
     rightVolume: number;
     totalVolume: number;
     rewardAmount: number;
+    perkDescription: string;
   }[];
 }
 
@@ -68,6 +69,7 @@ export class RewardsService {
             rightVolume: volume.rightVolume,
             totalVolume: volume.totalVolume,
             rewardAmount: rank.rewardAmount,
+            perkDescription: rank.perkDescription || '',
           });
 
           if (rank.rewardAmount > 0) {

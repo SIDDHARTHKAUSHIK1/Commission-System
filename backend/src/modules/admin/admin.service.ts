@@ -95,6 +95,7 @@ export class AdminService {
     minTotalVolume: number;
     minSideRatio: number;
     rewardAmount: number;
+    perkDescription?: string;
     badgeColor?: string;
     sortOrder?: number;
   }) {
@@ -108,9 +109,31 @@ export class AdminService {
       minTotalVolume?: number;
       minSideRatio?: number;
       rewardAmount?: number;
+      perkDescription?: string;
       isActive?: boolean;
     },
   ) {
     return this.prisma.rank.update({ where: { id }, data });
+  }
+
+  getRankAchievements() {
+    return this.prisma.userRank.findMany({
+      include: {
+        user: { select: { id: true, name: true, email: true, referralCode: true } },
+        rank: true,
+      },
+      orderBy: { achievedAt: 'desc' },
+    });
+  }
+
+  updateUserRankPerk(id: string, perkStatus: string) {
+    return this.prisma.userRank.update({
+      where: { id },
+      data: { perkStatus },
+      include: {
+        user: { select: { id: true, name: true, email: true, referralCode: true } },
+        rank: true,
+      },
+    });
   }
 }

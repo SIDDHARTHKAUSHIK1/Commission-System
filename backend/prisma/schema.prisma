@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -17,9 +17,13 @@ model User {
   sponsorId    String?
   sponsor      User?    @relation("SponsorTree", fields: [sponsorId], references: [id])
   referrals    User[]   @relation("SponsorTree")
-  isActive     Boolean  @default(true)
-  kycStatus    String   @default("VERIFIED") // PENDING | VERIFIED | REJECTED
-  createdAt    DateTime @default(now())
+  isActive          Boolean   @default(true)
+  kycStatus         String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  kycDocumentType   String    @default("")
+  kycDocumentNumber String    @default("")
+  kycNotes          String    @default("")
+  kycSubmittedAt    DateTime?
+  createdAt         DateTime  @default(now())
   updatedAt    DateTime @updatedAt
 
   placement               PlacementNode?
@@ -71,6 +75,8 @@ model UserPackage {
   package           Package                @relation(fields: [packageId], references: [id])
   amount            Float
   monthlyRoiPercent Float
+  paymentMethod     String                 @default("USD") // USD | BTC | ETH | RNB
+  paymentReference  String                 @default("")
   status            String                 @default("PENDING") // PENDING | ACTIVE | CANCELLED
   activatedAt       DateTime?
   createdAt         DateTime               @default(now())
@@ -184,15 +190,16 @@ model Withdrawal {
 }
 
 model Rank {
-  id             String     @id @default(uuid())
-  name           String     @unique
-  minTotalVolume Float
-  minSideRatio   Float      @default(0.6)
-  rewardAmount   Float
-  badgeColor     String     @default("#3B82F6")
-  sortOrder      Int        @default(1)
-  isActive       Boolean    @default(true)
-  userRanks      UserRank[]
+  id              String     @id @default(uuid())
+  name            String     @unique
+  minTotalVolume  Float
+  minSideRatio    Float      @default(0.6)
+  rewardAmount    Float
+  perkDescription String     @default("")
+  badgeColor      String     @default("#3B82F6")
+  sortOrder       Int        @default(1)
+  isActive        Boolean    @default(true)
+  userRanks       UserRank[]
 }
 
 model UserRank {
@@ -205,6 +212,7 @@ model UserRank {
   rightVolume Float
   totalVolume Float
   rewardPaid  Float
+  perkStatus  String   @default("NONE") // NONE | PENDING | FULFILLED
   achievedAt  DateTime @default(now())
 
   @@unique([userId, rankId])

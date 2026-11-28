@@ -16,7 +16,13 @@ import {
 
 type Tab = 'overview' | 'packages' | 'earnings' | 'team' | 'wallet';
 
-export function UserDashboard({ user }: { user: any }) {
+export function UserDashboard({
+  user,
+  onRefreshUser,
+}: {
+  user: any;
+  onRefreshUser?: () => Promise<void>;
+}) {
   const [tab, setTab] = useState<Tab>('overview');
   const [walletData, setWalletData] = useState<any>(null);
   const [packages, setPackages] = useState<any[]>([]);
@@ -33,8 +39,13 @@ export function UserDashboard({ user }: { user: any }) {
   const [copied, setCopied] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [wdAmount, setWdAmount] = useState('20');
-  const [wdMethod, setWdMethod] = useState('Bank Transfer');
+  const [wdMethod, setWdMethod] = useState<'USD' | 'BTC' | 'ETH' | 'RNB'>('USD');
   const [wdDetails, setWdDetails] = useState('');
+  const [pkgPayMethod, setPkgPayMethod] = useState<'USD' | 'BTC' | 'ETH' | 'RNB'>('USD');
+  const [pkgPayRef, setPkgPayRef] = useState('');
+  const [kycDocType, setKycDocType] = useState('Passport');
+  const [kycDocNum, setKycDocNum] = useState('');
+  const [kycNotes, setKycNotes] = useState('');
   const [busy, setBusy] = useState(false);
 
   const loadAll = async () => {
@@ -75,19 +86,58 @@ export function UserDashboard({ user }: { user: any }) {
   };
 
   const handlePurchase = async (packageId: string, instantActivate: boolean) => {
+    if (!instantActivate && !pkgPayRef.trim()) {
+      setMessage({
+        type: 'err',
+        text: 'Please enter your Transaction Hash / Payment Reference before requesting Admin approval.',
+      });
+      return;
+    }
     setBusy(true);
     setMessage(null);
     try {
       await apiFetch('/packages/purchase', {
         method: 'POST',
-        body: JSON.stringify({ packageId, instantActivate }),
+        body: JSON.stringify({
+          packageId,
+          instantActivate,
+          paymentMethod: pkgPayMethod,
+          paymentReference: pkgPayRef.trim() || undefined,
+        }),
       });
       setMessage({
         type: 'ok',
         text: instantActivate
           ? 'Package activated! Commissions and business volume updated.'
-          : 'Package activation requested! Waiting for Admin approval.',
+          : 'Package activation requested! Waiting for Admin deposit verification.',
       });
+      setPkgPayRef('');
+      await loadAll();
+    } catch (err: any) {
+      setMessage({ type: 'err', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSubmitKyc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    try {
+      await apiFetch('/users/kyc', {
+        method: 'POST',
+        body: JSON.stringify({
+          documentType: kycDocType,
+          documentNumber: kycDocNum,
+          notes: kycNotes,
+        }),
+      });
+      setMessage({
+        type: 'ok',
+        text: 'KYC details submitted! An Administrator will review and verify your account.',
+      });
+      if (onRefreshUser) await onRefreshUser();
       await loadAll();
     } catch (err: any) {
       setMessage({ type: 'err', text: err.message });
@@ -313,8 +363,53 @@ export function UserDashboard({ user }: { user: any }) {
             </h2>
             <p className="text-sm text-slate-500">
               Select a plan below. Higher packages earn a higher monthly trading
-              ROI.
+              ROI (5%–9% target performance-based, not guaranteed returns).
             </p>
+          </div>
+
+          {/* Accepted Payment Methods & Deposit Reference */}
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5">
+            <h3 className="text-sm font-bold text-indigo-950">
+              Accepted Payment Methods (USD, BTC, ETH, RNB)
+            </h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Payment Method
+                </label>
+                <select
+                  value={pkgPayMethod}
+                  onChange={(e) => setPkgPayMethod(e.target.value as any)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="USD">USD ($) — Bank / Wire</option>
+                  <option value="BTC">BTC — Bitcoin</option>
+                  <option value="ETH">ETH — Ethereum</option>
+                  <option value="RNB">RNB — DYNEX RNB</option>
+                </select>
+                <p className="mt-1.5 font-mono text-[11px] text-indigo-800">
+                  {pkgPayMethod === 'USD' && 'Deposit Desk: DYNEX-USD-DEMO-001 (Min $100)'}
+                  {pkgPayMethod === 'BTC' && 'BTC Address: bc1qdynexdemo000000000000000000000'}
+                  {pkgPayMethod === 'ETH' && 'ETH Address: 0xDYNEX000000000000000000000000DEMO'}
+                  {pkgPayMethod === 'RNB' && 'RNB Wallet: rnb1dynexdemo00000000000000000000'}
+                </p>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Transaction Hash / Payment Reference (Required for Approval)
+                </label>
+                <input
+                  type="text"
+                  value={pkgPayRef}
+                  onChange={(e) => setPkgPayRef(e.target.value)}
+                  placeholder="e.g. 0x9f3a... or TXN-123456"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Admin verifies this reference before activating your package.
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -369,6 +464,7 @@ export function UserDashboard({ user }: { user: any }) {
                     <th className="py-2.5">Package</th>
                     <th className="py-2.5">Amount</th>
                     <th className="py-2.5">Monthly ROI</th>
+                    <th className="py-2.5">Payment</th>
                     <th className="py-2.5">Status</th>
                     <th className="py-2.5">Date</th>
                   </tr>
@@ -382,6 +478,10 @@ export function UserDashboard({ user }: { user: any }) {
                       <td className="py-3">${up.amount.toLocaleString()}</td>
                       <td className="py-3 text-emerald-600">
                         {up.monthlyRoiPercent}%
+                      </td>
+                      <td className="py-3 text-xs text-slate-600">
+                        <span className="font-semibold">{up.paymentMethod || 'USD'}</span>
+                        {up.paymentReference ? ` · ${up.paymentReference}` : ''}
                       </td>
                       <td className="py-3">
                         <span
@@ -689,9 +789,10 @@ export function UserDashboard({ user }: { user: any }) {
               </h3>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {ranksData.allRanks.map((r: any) => {
-                  const earned = ranksData.achieved.some(
+                  const achievedEntry = ranksData.achieved.find(
                     (a: any) => a.rankId === r.id,
                   );
+                  const earned = Boolean(achievedEntry);
                   return (
                     <div
                       key={r.id}
@@ -717,6 +818,12 @@ export function UserDashboard({ user }: { user: any }) {
                       <p className="mt-2 text-sm font-bold text-indigo-600">
                         Reward: ${r.rewardAmount.toLocaleString()}
                       </p>
+                      {r.perkDescription && (
+                        <p className="mt-1 text-xs font-semibold text-amber-700">
+                          + Perk: {r.perkDescription}
+                          {achievedEntry ? ` (${achievedEntry.perkStatus})` : ''}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
@@ -767,8 +874,59 @@ export function UserDashboard({ user }: { user: any }) {
           </div>
 
           {user.kycStatus !== 'VERIFIED' && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              Your KYC status is <strong>{user.kycStatus}</strong>. KYC verification by an Administrator is required before you can submit a withdrawal request.
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+              <p className="font-bold">
+                KYC Verification Required ({user.kycStatus})
+              </p>
+              <p className="mt-1 text-xs text-amber-800">
+                KYC is required before your first withdrawal. Submit your ID details below for Administrator verification.
+              </p>
+              <form onSubmit={handleSubmitKyc} className="mt-3 grid gap-3 sm:grid-cols-4">
+                <select
+                  value={kycDocType}
+                  onChange={(e) => setKycDocType(e.target.value)}
+                  className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-slate-800"
+                >
+                  <option value="Passport">Passport</option>
+                  <option value="National ID">National ID</option>
+                  <option value="Driver License">Driver&apos;s License</option>
+                </select>
+                <input
+                  type="text"
+                  required
+                  value={kycDocNum}
+                  onChange={(e) => setKycDocNum(e.target.value)}
+                  placeholder="Document / ID Number"
+                  className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-slate-800"
+                />
+                <input
+                  type="text"
+                  value={kycNotes}
+                  onChange={(e) => setKycNotes(e.target.value)}
+                  placeholder="Full Name / Notes (optional)"
+                  className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-slate-800"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {user.kycSubmittedAt ? 'Resubmit KYC' : 'Submit KYC'}
+                </button>
+              </form>
+              {user.kycSubmittedAt && (
+                <p className="mt-2 text-xs text-amber-700">
+                  Last submitted: {user.kycDocumentType} ({user.kycDocumentNumber}) on{' '}
+                  {new Date(user.kycSubmittedAt).toLocaleString()}
+                </p>
+              )}
+            </div>
+          )}
+
+          {walletData.config.enforceWithdrawalSchedule && (
+            <div className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-xs text-slate-700">
+              <strong>Withdrawal Schedule Policy:</strong> Withdrawals are processed on the{' '}
+              <strong>{walletData.config.withdrawalDay}th of every month</strong> (within 24 hours).
             </div>
           )}
 
@@ -810,12 +968,13 @@ export function UserDashboard({ user }: { user: any }) {
                 </label>
                 <select
                   value={wdMethod}
-                  onChange={(e) => setWdMethod(e.target.value)}
+                  onChange={(e) => setWdMethod(e.target.value as any)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="UPI">UPI</option>
-                  <option value="USDT (TRC20)">USDT (TRC20)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="BTC">BTC</option>
+                  <option value="ETH">ETH</option>
+                  <option value="RNB">RNB</option>
                 </select>
               </div>
 

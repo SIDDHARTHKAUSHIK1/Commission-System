@@ -20,8 +20,8 @@ class RequestWithdrawalDto {
   @Min(1)
   amount: number;
 
-  @IsString()
-  payoutMethod: string;
+  @IsEnum(['USD', 'BTC', 'ETH', 'RNB'])
+  payoutMethod: 'USD' | 'BTC' | 'ETH' | 'RNB';
 
   @IsString()
   payoutDetails: string;

@@ -16,6 +16,10 @@ export class UsersService {
         referralCode: true,
         isActive: true,
         kycStatus: true,
+        kycDocumentType: true,
+        kycDocumentNumber: true,
+        kycNotes: true,
+        kycSubmittedAt: true,
         createdAt: true,
         userPackages: {
           where: { status: 'ACTIVE' },
@@ -159,6 +163,10 @@ export class UsersService {
         sponsor: { select: { id: true, name: true, referralCode: true } },
         isActive: true,
         kycStatus: true,
+        kycDocumentType: true,
+        kycDocumentNumber: true,
+        kycNotes: true,
+        kycSubmittedAt: true,
         createdAt: true,
         wallet: {
           select: {
@@ -193,6 +201,36 @@ export class UsersService {
       where: { id: userId },
       data: { kycStatus },
       select: { id: true, name: true, email: true, kycStatus: true },
+    });
+  }
+
+  async submitKyc(
+    userId: string,
+    documentType: string,
+    documentNumber: string,
+    notes: string,
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        kycDocumentType: documentType.trim(),
+        kycDocumentNumber: documentNumber.trim(),
+        kycNotes: notes.trim(),
+        kycSubmittedAt: new Date(),
+        kycStatus: user.kycStatus === KycStatus.VERIFIED ? KycStatus.VERIFIED : KycStatus.PENDING,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        kycStatus: true,
+        kycDocumentType: true,
+        kycDocumentNumber: true,
+        kycNotes: true,
+        kycSubmittedAt: true,
+      },
     });
   }
 }

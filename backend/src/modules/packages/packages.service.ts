@@ -81,7 +81,24 @@ export class PackagesService {
     userId: string,
     packageId: string,
     instantActivate = false,
+    paymentMethod = 'USD',
+    paymentReference = '',
   ) {
+    const allowedMethods = ['USD', 'BTC', 'ETH', 'RNB'];
+    const method = (paymentMethod || 'USD').toUpperCase();
+    if (!allowedMethods.includes(method)) {
+      throw new BadRequestException(
+        `Unsupported payment method. Accepted: ${allowedMethods.join(', ')}`,
+      );
+    }
+
+    const trimmedRef = (paymentReference || '').trim();
+    if (!instantActivate && !trimmedRef) {
+      throw new BadRequestException(
+        'Transaction hash / payment reference is required for admin verification',
+      );
+    }
+
     const pkg = await this.prisma.package.findUnique({
       where: { id: packageId },
     });
@@ -95,6 +112,8 @@ export class PackagesService {
         packageId: pkg.id,
         amount: pkg.amount,
         monthlyRoiPercent: pkg.monthlyRoiPercent,
+        paymentMethod: method,
+        paymentReference: trimmedRef || 'DEMO-INSTANT',
         status: UserPackageStatus.PENDING,
       },
       include: { package: true },

@@ -8,7 +8,24 @@ async function main() {
     where: { email: 'admin@dynex.io' },
   });
   if (existingAdmin) {
-    console.log('Database already seeded. Skipping.');
+    // Ensure new policy rules and rank perks exist on already-seeded DBs
+    const extraRules = [
+      { key: 'WITHDRAWAL_DAY', type: 'SYSTEM_CONFIG', level: 0, percentage: 7, label: 'Allowed Withdrawal Day of Month (1-28)' },
+      { key: 'ENFORCE_WITHDRAWAL_SCHEDULE', type: 'SYSTEM_CONFIG', level: 0, percentage: 1, label: 'Enforce Monthly Withdrawal Day (1 = On, 0 = Off)' },
+    ];
+    for (const r of extraRules) {
+      await prisma.commissionRule.upsert({ where: { key: r.key }, update: {}, create: r });
+    }
+    const perkMap: Record<string, string> = {
+      SUPERSTAR: 'International Trip',
+      RUBY: 'International Trip',
+      'CROWN DIAMOND': 'SUV / Corporate Car',
+      'DYNEX KING': 'Dubai*',
+    };
+    for (const [name, perkDescription] of Object.entries(perkMap)) {
+      await prisma.rank.updateMany({ where: { name, perkDescription: '' }, data: { perkDescription } });
+    }
+    console.log('Database already seeded. Synced policy rules & perks.');
     return;
   }
 
@@ -79,6 +96,8 @@ async function main() {
     { key: 'BALANCE_RATIO', type: 'SYSTEM_CONFIG', level: 0, percentage: 0.6, label: 'Minimum Left/Right Balance Ratio (0.60 = 60:40)' },
     { key: 'WITHDRAWAL_FEE_PERCENT', type: 'SYSTEM_CONFIG', level: 0, percentage: 5, label: 'Withdrawal Admin Fee (%)' },
     { key: 'MIN_WITHDRAWAL', type: 'SYSTEM_CONFIG', level: 0, percentage: 10, label: 'Minimum Withdrawal ($)' },
+    { key: 'WITHDRAWAL_DAY', type: 'SYSTEM_CONFIG', level: 0, percentage: 7, label: 'Allowed Withdrawal Day of Month (1-28)' },
+    { key: 'ENFORCE_WITHDRAWAL_SCHEDULE', type: 'SYSTEM_CONFIG', level: 0, percentage: 1, label: 'Enforce Monthly Withdrawal Day (1 = On, 0 = Off)' },
   ];
 
   for (const r of rules) {
@@ -87,13 +106,13 @@ async function main() {
 
   // 3. Ranks (60:40 split)
   const ranks = [
-    { name: 'STAR', minTotalVolume: 5000, minSideRatio: 0.6, rewardAmount: 150, badgeColor: '#CD7F32', sortOrder: 1 },
-    { name: 'MASTER', minTotalVolume: 15000, minSideRatio: 0.6, rewardAmount: 400, badgeColor: '#94A3B8', sortOrder: 2 },
-    { name: 'SUPERSTAR', minTotalVolume: 35000, minSideRatio: 0.6, rewardAmount: 1000, badgeColor: '#3B82F6', sortOrder: 3 },
-    { name: 'RUBY', minTotalVolume: 100000, minSideRatio: 0.6, rewardAmount: 3000, badgeColor: '#EF4444', sortOrder: 4 },
-    { name: 'DIAMOND', minTotalVolume: 250000, minSideRatio: 0.6, rewardAmount: 5000, badgeColor: '#06B6D4', sortOrder: 5 },
-    { name: 'CROWN DIAMOND', minTotalVolume: 600000, minSideRatio: 0.6, rewardAmount: 10000, badgeColor: '#8B5CF6', sortOrder: 6 },
-    { name: 'DYNEX KING', minTotalVolume: 1500000, minSideRatio: 0.6, rewardAmount: 50000, badgeColor: '#EAB308', sortOrder: 7 },
+    { name: 'STAR', minTotalVolume: 5000, minSideRatio: 0.6, rewardAmount: 150, perkDescription: '', badgeColor: '#CD7F32', sortOrder: 1 },
+    { name: 'MASTER', minTotalVolume: 15000, minSideRatio: 0.6, rewardAmount: 400, perkDescription: '', badgeColor: '#94A3B8', sortOrder: 2 },
+    { name: 'SUPERSTAR', minTotalVolume: 35000, minSideRatio: 0.6, rewardAmount: 1000, perkDescription: 'International Trip', badgeColor: '#3B82F6', sortOrder: 3 },
+    { name: 'RUBY', minTotalVolume: 100000, minSideRatio: 0.6, rewardAmount: 3000, perkDescription: 'International Trip', badgeColor: '#EF4444', sortOrder: 4 },
+    { name: 'DIAMOND', minTotalVolume: 250000, minSideRatio: 0.6, rewardAmount: 5000, perkDescription: '', badgeColor: '#06B6D4', sortOrder: 5 },
+    { name: 'CROWN DIAMOND', minTotalVolume: 600000, minSideRatio: 0.6, rewardAmount: 10000, perkDescription: 'SUV / Corporate Car', badgeColor: '#8B5CF6', sortOrder: 6 },
+    { name: 'DYNEX KING', minTotalVolume: 1500000, minSideRatio: 0.6, rewardAmount: 50000, perkDescription: 'Dubai*', badgeColor: '#EAB308', sortOrder: 7 },
   ];
   for (const rank of ranks) {
     await prisma.rank.create({ data: rank });

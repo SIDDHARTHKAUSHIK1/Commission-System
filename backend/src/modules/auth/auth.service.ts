@@ -78,7 +78,7 @@ export class AuthService {
           referralCode,
           sponsorId,
           isActive: true,
-          kycStatus: 'VERIFIED',
+          kycStatus: 'PENDING',
         },
       });
 
@@ -165,6 +165,10 @@ export class AuthService {
         },
         isActive: true,
         kycStatus: true,
+        kycDocumentType: true,
+        kycDocumentNumber: true,
+        kycNotes: true,
+        kycSubmittedAt: true,
         createdAt: true,
       },
     });

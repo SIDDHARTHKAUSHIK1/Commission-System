@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   IsBoolean,
+  IsEnum,
   IsNumber,
   IsOptional,
   IsString,
@@ -70,6 +71,14 @@ class PurchasePackageDto {
   packageId: string;
 
   @IsOptional()
+  @IsEnum(['USD', 'BTC', 'ETH', 'RNB'])
+  paymentMethod?: 'USD' | 'BTC' | 'ETH' | 'RNB';
+
+  @IsOptional()
+  @IsString()
+  paymentReference?: string;
+
+  @IsOptional()
   @IsBoolean()
   instantActivate?: boolean;
 }
@@ -113,6 +122,8 @@ export class PackagesController {
       req.user.id,
       dto.packageId,
       dto.instantActivate ?? false,
+      dto.paymentMethod ?? 'USD',
+      dto.paymentReference ?? '',
     );
   }
 

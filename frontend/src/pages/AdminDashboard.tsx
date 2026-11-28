@@ -34,6 +34,7 @@ export function AdminDashboard() {
   const [rules, setRules] = useState<any[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
   const [ranks, setRanks] = useState<any[]>([]);
+  const [rankAchievements, setRankAchievements] = useState<any[]>([]);
   const [unplaced, setUnplaced] = useState<any[]>([]);
   const [walletTxs, setWalletTxs] = useState<any[]>([]);
   const [selectedTreeUser, setSelectedTreeUser] = useState<string>('');
@@ -47,6 +48,7 @@ export function AdminDashboard() {
   const [newRankName, setNewRankName] = useState('');
   const [newRankVol, setNewRankVol] = useState('');
   const [newRankReward, setNewRankReward] = useState('');
+  const [newRankPerk, setNewRankPerk] = useState('');
   const [placeUserId, setPlaceUserId] = useState('');
   const [placeParentId, setPlaceParentId] = useState('');
   const [placeSide, setPlaceSide] = useState<'LEFT' | 'RIGHT'>('LEFT');
@@ -55,7 +57,7 @@ export function AdminDashboard() {
 
   const loadAll = async () => {
     try {
-      const [rep, usr, pkgs, acts, wds, comms, rls, lgs, rks, unp, wtx] = await Promise.all([
+      const [rep, usr, pkgs, acts, wds, comms, rls, lgs, rks, ach, unp, wtx] = await Promise.all([
         apiFetch('/admin/report'),
         apiFetch('/users/admin/all'),
         apiFetch('/packages/admin/all'),
@@ -65,6 +67,7 @@ export function AdminDashboard() {
         apiFetch('/commissions/rules'),
         apiFetch('/commissions/logs'),
         apiFetch('/admin/ranks'),
+        apiFetch('/admin/rank-achievements'),
         apiFetch('/placement/unplaced'),
         apiFetch('/wallet/admin/transactions'),
       ]);
@@ -77,6 +80,7 @@ export function AdminDashboard() {
       setRules(rls);
       setLogs(lgs);
       setRanks(rks);
+      setRankAchievements(ach);
       setUnplaced(unp);
       setWalletTxs(wtx);
       if (!selectedTreeUser && usr.length > 0) {
@@ -391,6 +395,11 @@ export function AdminDashboard() {
                           <option value="PENDING">PENDING</option>
                           <option value="REJECTED">REJECTED</option>
                         </select>
+                        {u.kycDocumentNumber && (
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            {u.kycDocumentType}: {u.kycDocumentNumber}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -533,6 +542,7 @@ export function AdminDashboard() {
                     <th className="py-2">Member</th>
                     <th className="py-2">Package</th>
                     <th className="py-2">Amount</th>
+                    <th className="py-2">Payment & Ref</th>
                     <th className="py-2">Status</th>
                     <th className="py-2">Action</th>
                   </tr>
@@ -543,6 +553,10 @@ export function AdminDashboard() {
                       <td className="py-3 font-semibold">{a.user.name}</td>
                       <td className="py-3">{a.package.name}</td>
                       <td className="py-3">${a.amount.toLocaleString()}</td>
+                      <td className="py-3 text-xs text-slate-600">
+                        <span className="font-semibold">{a.paymentMethod || 'USD'}</span>
+                        {a.paymentReference ? ` · ${a.paymentReference}` : ''}
+                      </td>
                       <td className="py-3">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -790,9 +804,41 @@ export function AdminDashboard() {
       {tab === 'commissions' && (
         <div className="space-y-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="text-base font-bold text-slate-900">
-              Configurable Commission Rules (Edit & Click Outside to Save)
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-base font-bold text-slate-900">
+                Configurable Commission Rules (Edit & Click Outside to Save)
+              </h3>
+              {(() => {
+                const enforceRule = rules.find((r) => r.key === 'ENFORCE_WITHDRAWAL_SCHEDULE');
+                const dayRule = rules.find((r) => r.key === 'WITHDRAWAL_DAY');
+                if (!enforceRule) return null;
+                const isEnforced = enforceRule.percentage >= 1;
+                return (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      runAction(
+                        () =>
+                          apiFetch(`/commissions/rules/${enforceRule.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ percentage: isEnforced ? 0 : 1 }),
+                          }),
+                        `Withdrawal day (${dayRule?.percentage ?? 7}th of month) enforcement ${isEnforced ? 'OVERRIDDEN for testing' : 'ENABLED'}.`,
+                      )
+                    }
+                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                      isEnforced
+                        ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                        : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                    }`}
+                  >
+                    {isEnforced
+                      ? `Day-${dayRule?.percentage ?? 7} Withdrawal Lock: ON (Click to Override)`
+                      : 'Day-7 Withdrawal Lock: OFF (Testing Override Active)'}
+                  </button>
+                );
+              })()}
+            </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {rules.map((r) => (
                 <div
@@ -947,6 +993,11 @@ export function AdminDashboard() {
                   <p className="mt-1 text-sm font-bold text-indigo-600">
                     Reward: ${rk.rewardAmount.toLocaleString()}
                   </p>
+                  {rk.perkDescription && (
+                    <p className="mt-0.5 text-xs font-semibold text-amber-700">
+                      + Perk: {rk.perkDescription}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
@@ -962,6 +1013,7 @@ export function AdminDashboard() {
                         minTotalVolume: Number(newRankVol),
                         minSideRatio: 0.6,
                         rewardAmount: Number(newRankReward),
+                        perkDescription: newRankPerk.trim() || undefined,
                         sortOrder: ranks.length + 1,
                       }),
                     }),
@@ -970,9 +1022,10 @@ export function AdminDashboard() {
                   setNewRankName('');
                   setNewRankVol('');
                   setNewRankReward('');
+                  setNewRankPerk('');
                 });
               }}
-              className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-4"
+              className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-5"
             >
               <input
                 type="text"
@@ -1000,6 +1053,13 @@ export function AdminDashboard() {
                 onChange={(e) => setNewRankReward(e.target.value)}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
+              <input
+                type="text"
+                placeholder="Non-Cash Perk (optional)"
+                value={newRankPerk}
+                onChange={(e) => setNewRankPerk(e.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
               <button
                 type="submit"
                 disabled={busy}
@@ -1008,6 +1068,80 @@ export function AdminDashboard() {
                 + Add Rank
               </button>
             </form>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h3 className="text-base font-bold text-slate-900">
+              Rank Achievements &amp; Non-Cash Perk Fulfillment
+            </h3>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-400">
+                    <th className="py-2">Member</th>
+                    <th className="py-2">Rank</th>
+                    <th className="py-2">Cash Reward</th>
+                    <th className="py-2">Non-Cash Perk</th>
+                    <th className="py-2">Perk Status</th>
+                    <th className="py-2">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rankAchievements.map((ach) => (
+                    <tr key={ach.id}>
+                      <td className="py-3 font-semibold">{ach.user.name}</td>
+                      <td className="py-3">{ach.rank.name}</td>
+                      <td className="py-3 text-emerald-600 font-semibold">
+                        ${ach.rewardPaid.toLocaleString()}
+                      </td>
+                      <td className="py-3 text-xs text-slate-700">
+                        {ach.rank.perkDescription || '—'}
+                      </td>
+                      <td className="py-3">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            ach.perkStatus === 'FULFILLED'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : ach.perkStatus === 'PENDING'
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {ach.perkStatus}
+                        </span>
+                      </td>
+                      <td className="py-3">
+                        {ach.perkStatus === 'PENDING' && (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              runAction(
+                                () =>
+                                  apiFetch(`/admin/user-ranks/${ach.id}/perk`, {
+                                    method: 'PATCH',
+                                    body: JSON.stringify({ perkStatus: 'FULFILLED' }),
+                                  }),
+                                `Marked ${ach.rank.perkDescription} for ${ach.user.name} as FULFILLED.`,
+                              )
+                            }
+                            className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                          >
+                            Mark Fulfilled
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {rankAchievements.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-slate-400">
+                        No rank achievements recorded yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

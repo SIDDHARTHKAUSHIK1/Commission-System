@@ -29,6 +29,15 @@ export function App() {
     setUser(null);
   };
 
+  const refreshUser = async () => {
+    try {
+      const u = await apiFetch('/auth/me');
+      setUser(u);
+    } catch {
+      // ignore
+    }
+  };
+
   if (checking) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-500">
@@ -38,11 +47,21 @@ export function App() {
   }
 
   if (!user) {
-    return <AuthPage onSuccess={(u) => setUser(u)} />;
+    return (
+      <>
+        <div className="bg-amber-500 px-4 py-1.5 text-center text-xs font-semibold text-slate-950">
+          DEVELOPMENT & DEMO MODE — For Demonstration Purposes Only (Simulated Balances & Deposits)
+        </div>
+        <AuthPage onSuccess={(u) => setUser(u)} />
+      </>
+    );
   }
 
   return (
     <div className="min-h-screen bg-slate-50">
+      <div className="bg-amber-500 px-4 py-1.5 text-center text-xs font-semibold text-slate-950">
+        DEVELOPMENT & DEMO MODE — For Demonstration Purposes Only (Simulated Balances & Deposits)
+      </div>
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -82,7 +101,7 @@ export function App() {
         {user.role === 'ADMIN' ? (
           <AdminDashboard />
         ) : (
-          <UserDashboard user={user} />
+          <UserDashboard user={user} onRefreshUser={refreshUser} />
         )}
       </main>
     </div>

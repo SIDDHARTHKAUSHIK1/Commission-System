@@ -15,18 +15,26 @@ export class WalletService {
   constructor(private prisma: PrismaService) {}
 
   async getWithdrawalConfig() {
-    const [minRule, feeRule] = await Promise.all([
+    const [minRule, feeRule, dayRule, enforceRule] = await Promise.all([
       this.prisma.commissionRule.findUnique({
         where: { key: 'MIN_WITHDRAWAL' },
       }),
       this.prisma.commissionRule.findUnique({
         where: { key: 'WITHDRAWAL_FEE_PERCENT' },
       }),
+      this.prisma.commissionRule.findUnique({
+        where: { key: 'WITHDRAWAL_DAY' },
+      }),
+      this.prisma.commissionRule.findUnique({
+        where: { key: 'ENFORCE_WITHDRAWAL_SCHEDULE' },
+      }),
     ]);
 
     return {
       minWithdrawal: minRule ? minRule.percentage : 10,
       adminFeePercent: feeRule ? feeRule.percentage : 5,
+      withdrawalDay: dayRule ? Math.round(dayRule.percentage) : 7,
+      enforceWithdrawalSchedule: enforceRule ? enforceRule.percentage >= 1 : true,
     };
   }
 
@@ -76,7 +84,28 @@ export class WalletService {
       );
     }
 
-    const { minWithdrawal, adminFeePercent } = await this.getWithdrawalConfig();
+    const {
+      minWithdrawal,
+      adminFeePercent,
+      withdrawalDay,
+      enforceWithdrawalSchedule,
+    } = await this.getWithdrawalConfig();
+
+    const allowedMethods = ['USD', 'BTC', 'ETH', 'RNB'];
+    const method = (payoutMethod || '').toUpperCase();
+    if (!allowedMethods.includes(method)) {
+      throw new BadRequestException(
+        `Invalid payout method. Accepted methods: ${allowedMethods.join(', ')}`,
+      );
+    }
+
+    const currentDay = new Date().getUTCDate();
+    if (enforceWithdrawalSchedule && currentDay !== withdrawalDay) {
+      throw new BadRequestException(
+        `Withdrawals are only processed on day ${withdrawalDay} of each month (today is day ${currentDay}). Admin can override this in Rules for testing.`,
+      );
+    }
+
     if (grossAmount < minWithdrawal) {
       throw new BadRequestException(
         `Minimum withdrawal amount is $${minWithdrawal}`,

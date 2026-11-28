@@ -224,6 +224,7 @@ export class CommissionDistributorService {
             rightVolume: rec.rightVolume,
             totalVolume: rec.totalVolume,
             rewardPaid: rec.rewardAmount,
+            perkStatus: rec.perkDescription ? 'PENDING' : 'NONE',
           },
         });
       }
