@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
@@ -15,18 +16,37 @@ import {
   DirectSponsorService,
 } from '../direct-sponsor/direct-sponsor.service';
 import { GenerationBonusService } from '../generation-bonus/generation-bonus.service';
+import { LevelRoiService } from '../level-roi/level-roi.service';
 import { TradingProfitService } from '../trading-profit/trading-profit.service';
 import { RewardsService } from '../rewards/rewards.service';
 
 @Injectable()
-export class CommissionDistributorService {
+export class CommissionDistributorService implements OnModuleInit {
+  private schedulerTimer: NodeJS.Timeout | null = null;
+
   constructor(
     private prisma: PrismaService,
     private directSponsorService: DirectSponsorService,
     private generationBonusService: GenerationBonusService,
+    private levelRoiService: LevelRoiService,
     private tradingProfitService: TradingProfitService,
     private rewardsService: RewardsService,
   ) {}
+
+  onModuleInit() {
+    // Periodic check every 6 hours so daily ROI accrual & 1st-of-month payout run reliably
+    this.schedulerTimer = setInterval(() => {
+      this.runScheduledMaintenance().catch(() => {});
+    }, 6 * 60 * 60 * 1000);
+  }
+
+  private async runScheduledMaintenance() {
+    await this.accrueDailyRoi(undefined, undefined, true);
+    const now = new Date();
+    if (now.getUTCDate() === 1) {
+      await this.creditMonthlyRoiToWallets();
+    }
+  }
 
   private walletIncrementData(type: CommissionType, amount: number) {
     const base = {
@@ -74,6 +94,77 @@ export class CommissionDistributorService {
     tx: Prisma.TransactionClient,
     payload: CommissionPayload,
   ) {
+    let finalAmount = payload.amount;
+    let finalNote = payload.note;
+
+    const [activePkgAgg, existingWallet, passiveCapRule, workingCapRule] =
+      await Promise.all([
+        tx.userPackage.aggregate({
+          where: { userId: payload.beneficiaryId, status: 'ACTIVE' },
+          _sum: { amount: true },
+        }),
+        tx.wallet.findUnique({ where: { userId: payload.beneficiaryId } }),
+        tx.commissionRule.findUnique({ where: { key: 'PASSIVE_CAP_MULTIPLIER' } }),
+        tx.commissionRule.findUnique({ where: { key: 'WORKING_CAP_MULTIPLIER' } }),
+      ]);
+
+    const activeInvested = activePkgAgg._sum.amount || 0;
+    if (activeInvested > 0) {
+      const passiveMult = passiveCapRule ? passiveCapRule.percentage : 2;
+      const workingMult = workingCapRule ? workingCapRule.percentage : 4;
+      const currentTotalEarned = existingWallet?.totalEarned || 0;
+      const currentPassiveEarned = existingWallet?.tradingProfitBalance || 0;
+
+      const remainingTotalRoom = Math.max(
+        0,
+        activeInvested * workingMult - currentTotalEarned,
+      );
+      finalAmount = Math.min(finalAmount, remainingTotalRoom);
+
+      if (payload.type === CommissionType.TRADING_PROFIT) {
+        const remainingPassiveRoom = Math.max(
+          0,
+          activeInvested * passiveMult - currentPassiveEarned,
+        );
+        finalAmount = Math.min(finalAmount, remainingPassiveRoom);
+      }
+
+      if (
+        payload.type === CommissionType.GENERATION_BONUS ||
+        payload.type === CommissionType.LEVEL_ROI
+      ) {
+        const startOfUtcDay = new Date();
+        startOfUtcDay.setUTCHours(0, 0, 0, 0);
+        const todayTeamAgg = await tx.commissionTransaction.aggregate({
+          where: {
+            beneficiaryId: payload.beneficiaryId,
+            status: CommissionStatus.APPROVED,
+            type: { in: [CommissionType.GENERATION_BONUS, CommissionType.LEVEL_ROI] },
+            createdAt: { gte: startOfUtcDay },
+          },
+          _sum: { amount: true },
+        });
+        const earnedTodayTeam = todayTeamAgg._sum.amount || 0;
+        const dailyRoomRemaining = Math.max(0, activeInvested - earnedTodayTeam);
+        finalAmount = Math.min(finalAmount, dailyRoomRemaining);
+      }
+
+      finalAmount = Number(Math.max(0, finalAmount).toFixed(2));
+      if (finalAmount < payload.amount) {
+        finalNote = `${payload.note} [INCOME_CAPPED: $${payload.amount} -> $${finalAmount}]`;
+        await tx.commissionLog.create({
+          data: {
+            action: 'INCOME_CAPPED',
+            details: `Capped ${payload.type} for user ${payload.beneficiaryId} from $${payload.amount} to $${finalAmount} (activeInvested=$${activeInvested})`,
+            actorId: payload.beneficiaryId,
+          },
+        });
+      }
+      if (finalAmount <= 0) {
+        return null;
+      }
+    }
+
     const commissionTx = await tx.commissionTransaction.create({
       data: {
         beneficiaryId: payload.beneficiaryId,
@@ -83,19 +174,19 @@ export class CommissionDistributorService {
         level: payload.level,
         baseAmount: payload.baseAmount,
         percentage: payload.percentage,
-        amount: payload.amount,
+        amount: finalAmount,
         status: CommissionStatus.APPROVED,
-        note: payload.note,
+        note: finalNote,
       },
     });
 
     const wallet = await tx.wallet.upsert({
       where: { userId: payload.beneficiaryId },
-      update: this.walletIncrementData(payload.type, payload.amount),
+      update: this.walletIncrementData(payload.type, finalAmount),
       create: this.walletCreateData(
         payload.beneficiaryId,
         payload.type,
-        payload.amount,
+        finalAmount,
       ),
     });
 
@@ -105,10 +196,10 @@ export class CommissionDistributorService {
         userId: payload.beneficiaryId,
         type: WalletTxType.CREDIT,
         category: payload.type,
-        amount: payload.amount,
+        amount: finalAmount,
         balanceAfter: Number(wallet.availableBalance.toFixed(2)),
         referenceId: commissionTx.id,
-        description: payload.note,
+        description: finalNote,
       },
     });
 
@@ -140,7 +231,8 @@ export class CommissionDistributorService {
     const created = await this.prisma.$transaction(async (tx) => {
       const records: any[] = [];
       for (const payload of allPayloads) {
-        records.push(await this.creditCommissionInTx(tx, payload));
+        const res = await this.creditCommissionInTx(tx, payload);
+        if (res) records.push(res);
       }
 
       await tx.commissionLog.create({
@@ -202,6 +294,188 @@ export class CommissionDistributorService {
         tradingProfitCount: tradingPayloads.length,
         levelRoiCount: levelRoiPayloads.length,
         totalDistributedAmount: totalAmount,
+      };
+    });
+  }
+
+  async accrueDailyRoi(
+    actorId?: string,
+    accrualDate?: string,
+    silentIfAlreadyRun = false,
+  ) {
+    const dateKey = accrualDate || new Date().toISOString().slice(0, 10);
+
+    const activePackages = await this.prisma.userPackage.findMany({
+      where: { status: 'ACTIVE', user: { isActive: true } },
+      include: {
+        user: { select: { id: true, name: true } },
+        package: { select: { name: true } },
+      },
+    });
+
+    const existingAccruals = await this.prisma.roiAccrual.findMany({
+      where: { accrualDate: dateKey },
+      select: { userPackageId: true },
+    });
+    const alreadyAccruedPkgIds = new Set(
+      existingAccruals.map((a) => a.userPackageId),
+    );
+
+    const pendingPackages = activePackages.filter(
+      (p) => !alreadyAccruedPkgIds.has(p.id),
+    );
+    if (pendingPackages.length === 0) {
+      if (silentIfAlreadyRun) {
+        return { accrualDate: dateKey, accruedCount: 0, totalAccrued: 0 };
+      }
+      return {
+        accrualDate: dateKey,
+        accruedCount: 0,
+        totalAccrued: 0,
+        message: `Daily ROI already accrued for ${dateKey}`,
+      };
+    }
+
+    const levelRoiPayloads: CommissionPayload[] = [];
+    const accrualsToCreate: {
+      userId: string;
+      userPackageId: string;
+      amount: number;
+      dailyRatePercent: number;
+      accrualDate: string;
+    }[] = [];
+
+    for (const userPkg of pendingPackages) {
+      const dailyRate = Number((userPkg.monthlyRoiPercent / 30).toFixed(4));
+      const roiAmount = Number(((userPkg.amount * dailyRate) / 100).toFixed(2));
+      if (roiAmount <= 0) continue;
+
+      accrualsToCreate.push({
+        userId: userPkg.userId,
+        userPackageId: userPkg.id,
+        amount: roiAmount,
+        dailyRatePercent: dailyRate,
+        accrualDate: dateKey,
+      });
+
+      const uplineRoi = await this.levelRoiService.calculate(
+        userPkg.userId,
+        userPkg.id,
+        roiAmount,
+      );
+      levelRoiPayloads.push(...uplineRoi);
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      for (const acc of accrualsToCreate) {
+        await tx.roiAccrual.create({
+          data: {
+            ...acc,
+            status: 'PENDING',
+          },
+        });
+      }
+
+      let levelRoiCreditedCount = 0;
+      for (const payload of levelRoiPayloads) {
+        const res = await this.creditCommissionInTx(tx, payload);
+        if (res) levelRoiCreditedCount++;
+      }
+
+      const totalAccrued = Number(
+        accrualsToCreate.reduce((s, a) => s + a.amount, 0).toFixed(2),
+      );
+
+      await tx.commissionLog.create({
+        data: {
+          action: 'DAILY_ROI_ACCRUED',
+          details: `Daily ROI accrued for ${dateKey}: ${accrualsToCreate.length} packages ($${totalAccrued} pending monthly credit), ${levelRoiCreditedCount} ROI-Generation payouts`,
+          actorId: actorId ?? null,
+        },
+      });
+
+      return {
+        accrualDate: dateKey,
+        accruedCount: accrualsToCreate.length,
+        totalAccrued,
+        levelRoiCreditedCount,
+      };
+    });
+  }
+
+  async creditMonthlyRoiToWallets(actorId?: string) {
+    const pendingAccruals = await this.prisma.roiAccrual.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { accrualDate: 'asc' },
+    });
+
+    if (pendingAccruals.length === 0) {
+      return {
+        creditedUsers: 0,
+        accrualsCleared: 0,
+        totalCredited: 0,
+        message: 'No pending ROI accruals to credit',
+      };
+    }
+
+    const byUser = new Map<string, { total: number; ids: string[] }>();
+    for (const acc of pendingAccruals) {
+      const entry = byUser.get(acc.userId) || { total: 0, ids: [] };
+      entry.total = Number((entry.total + acc.amount).toFixed(2));
+      entry.ids.push(acc.id);
+      byUser.set(acc.userId, entry);
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      let creditedUsers = 0;
+      let totalCredited = 0;
+
+      for (const [userId, data] of byUser.entries()) {
+        if (data.total <= 0) continue;
+        const res = await this.creditCommissionInTx(tx, {
+          beneficiaryId: userId,
+          sourceUserId: userId,
+          type: CommissionType.TRADING_PROFIT,
+          level: null,
+          baseAmount: data.total,
+          percentage: 100,
+          amount: data.total,
+          note: `Monthly ROI Payout (${data.ids.length} daily accrual(s) credited to wallet)`,
+        });
+        if (res) {
+          creditedUsers++;
+          totalCredited = Number((totalCredited + res.amount).toFixed(2));
+        }
+      }
+
+      await tx.roiAccrual.updateMany({
+        where: { id: { in: pendingAccruals.map((a) => a.id) } },
+        data: { status: 'CREDITED', creditedAt: new Date() },
+      });
+
+      const cycleLabel = `Monthly ROI Payout (${new Date().toISOString().slice(0, 7)})`;
+      await tx.tradingRecord.create({
+        data: {
+          cycleName: cycleLabel,
+          notes: `Credited ${pendingAccruals.length} daily accruals across ${creditedUsers} members`,
+          distributedCount: creditedUsers,
+          totalDistributedAmount: totalCredited,
+          createdById: actorId ?? 'SYSTEM',
+        },
+      });
+
+      await tx.commissionLog.create({
+        data: {
+          action: 'MONTHLY_ROI_CREDITED',
+          details: `${cycleLabel}: credited $${totalCredited} across ${creditedUsers} members (${pendingAccruals.length} accruals)`,
+          actorId: actorId ?? null,
+        },
+      });
+
+      return {
+        creditedUsers,
+        accrualsCleared: pendingAccruals.length,
+        totalCredited,
       };
     });
   }

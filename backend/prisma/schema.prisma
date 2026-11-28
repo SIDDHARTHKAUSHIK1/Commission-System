@@ -35,6 +35,7 @@ model User {
   commissionsEarned       CommissionTransaction[] @relation("BeneficiaryCommissions")
   commissionsGenerated    CommissionTransaction[] @relation("SourceCommissions")
   userRanks               UserRank[]
+  roiAccruals             RoiAccrual[]
 
   @@index([sponsorId])
   @@index([referralCode])
@@ -82,6 +83,7 @@ model UserPackage {
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
   bvLedger          BusinessVolumeLedger?
+  roiAccruals       RoiAccrual[]
 
   @@index([userId])
   @@index([status])
@@ -235,5 +237,22 @@ model CommissionLog {
   details   String
   actorId   String?
   createdAt DateTime @default(now())
+}
+
+model RoiAccrual {
+  id               String      @id @default(uuid())
+  userId           String
+  user             User        @relation(fields: [userId], references: [id])
+  userPackageId    String
+  userPackage      UserPackage @relation(fields: [userPackageId], references: [id])
+  amount           Float
+  dailyRatePercent Float
+  accrualDate      String      // YYYY-MM-DD (UTC)
+  status           String      @default("PENDING") // PENDING | CREDITED
+  creditedAt       DateTime?
+  createdAt        DateTime    @default(now())
+
+  @@unique([userPackageId, accrualDate])
+  @@index([userId, status])
 }
 

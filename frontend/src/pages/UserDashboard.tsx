@@ -273,27 +273,50 @@ export function UserDashboard({
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Direct Invites
+                Accrued ROI (Pending)
               </p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">
-                {referrals.length}
+              <p className="mt-2 text-3xl font-bold text-amber-600">
+                ${(walletData?.pendingRoiAccrualTotal || 0).toFixed(2)}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                People who joined with your code
+                {walletData?.pendingRoiAccrualCount || 0} daily accrual(s) awaiting monthly credit
               </p>
             </div>
           </div>
+
+          {walletData?.capSummary && walletData.capSummary.activeInvested > 0 && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">Plan 4 Passive Cap (2x)</p>
+                <p className="mt-1 text-lg font-bold text-slate-900">
+                  ${walletData.capSummary.passiveEarned.toFixed(2)} / ${walletData.capSummary.passiveCap.toFixed(2)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">Plan 4 Working/Total Cap (4x)</p>
+                <p className="mt-1 text-lg font-bold text-slate-900">
+                  ${walletData.capSummary.totalEarned.toFixed(2)} / ${walletData.capSummary.workingCap.toFixed(2)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">Daily Team Income Room</p>
+                <p className="mt-1 text-lg font-bold text-indigo-600">
+                  ${walletData.capSummary.dailyTeamEarned.toFixed(2)} / ${walletData.capSummary.dailyTeamCap.toFixed(2)} today
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Invite Code Card */}
           <div className="flex flex-col justify-between gap-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-6 sm:flex-row sm:items-center">
             <div>
               <h3 className="text-base font-bold text-indigo-950">
-                Invite Friends & Earn Commissions
+                Invite Friends &amp; Earn Plan 4 Commissions
               </h3>
               <p className="mt-1 text-sm text-indigo-800/80">
                 Share your personal referral code when someone creates an account.
-                You earn <strong>5% Direct Sponsor Bonus</strong> plus up to 10
-                levels of Generation Bonus!
+                You earn <strong>10-level Sales Generation (5% down to 0.2%)</strong> plus{' '}
+                <strong>15-level ROI Generation (10% down to 1%)</strong>!
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -362,8 +385,8 @@ export function UserDashboard({
               Choose an Investment Package
             </h2>
             <p className="text-sm text-slate-500">
-              Select a plan below. Higher packages earn a higher monthly trading
-              ROI (5%–9% target performance-based, not guaranteed returns).
+              Select a Plan 4 package below. Higher packages earn up to 16% monthly
+              ROI (accrued daily and credited to your wallet monthly).
             </p>
           </div>
 
@@ -1037,6 +1060,50 @@ export function UserDashboard({
 
           {/* Withdrawal History & Wallet Ledger */}
           <div className="space-y-6 lg:col-span-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h3 className="text-base font-bold text-slate-900">
+                Daily ROI Accruals (Pending Monthly Credit: ${(walletData.pendingRoiAccrualTotal || 0).toFixed(2)})
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                ROI accrues daily as PENDING and moves into your available wallet balance on the monthly payout run.
+              </p>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs uppercase text-slate-400">
+                      <th className="py-2">Date</th>
+                      <th className="py-2">Package</th>
+                      <th className="py-2">Daily Rate</th>
+                      <th className="py-2">Accrued</th>
+                      <th className="py-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(walletData.recentRoiAccruals || []).slice(0, 10).map((acc: any) => (
+                      <tr key={acc.id}>
+                        <td className="py-2 text-xs text-slate-600">{acc.accrualDate}</td>
+                        <td className="py-2 font-medium">{acc.userPackage?.package?.name || 'Package'}</td>
+                        <td className="py-2 text-xs text-slate-600">{acc.dailyRatePercent}%</td>
+                        <td className="py-2 font-semibold text-emerald-600">+${acc.amount.toFixed(2)}</td>
+                        <td className="py-2">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${acc.status === 'CREDITED' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {acc.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                    {(!walletData.recentRoiAccruals || walletData.recentRoiAccruals.length === 0) && (
+                      <tr>
+                        <td colSpan={5} className="py-4 text-center text-xs text-slate-400">
+                          No daily ROI accruals recorded yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h3 className="text-base font-bold text-slate-900">
                 My Withdrawal Requests

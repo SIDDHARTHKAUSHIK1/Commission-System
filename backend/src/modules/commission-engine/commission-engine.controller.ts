@@ -120,6 +120,18 @@ export class CommissionEngineController {
     );
   }
 
+  @Post('daily-roi-accrual')
+  @Roles(Role.ADMIN)
+  triggerDailyRoiAccrual(@Req() req: any) {
+    return this.distributor.accrueDailyRoi(req.user.id);
+  }
+
+  @Post('monthly-roi-payout')
+  @Roles(Role.ADMIN)
+  triggerMonthlyRoiPayout(@Req() req: any) {
+    return this.distributor.creditMonthlyRoiToWallets(req.user.id);
+  }
+
   @Get('trading-cycles')
   @Roles(Role.ADMIN)
   getTradingCycles() {

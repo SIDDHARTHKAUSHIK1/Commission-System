@@ -45,7 +45,20 @@ export class WalletService {
       create: { userId },
     });
 
-    const [transactions, withdrawals, config] = await Promise.all([
+    const startOfUtcDay = new Date();
+    startOfUtcDay.setUTCHours(0, 0, 0, 0);
+
+    const [
+      transactions,
+      withdrawals,
+      config,
+      pendingAccrualAgg,
+      recentRoiAccruals,
+      activePkgAgg,
+      todayTeamAgg,
+      passiveCapRule,
+      workingCapRule,
+    ] = await Promise.all([
       this.prisma.walletTransaction.findMany({
         where: { userId },
         orderBy: { createdAt: 'desc' },
@@ -56,13 +69,55 @@ export class WalletService {
         orderBy: { createdAt: 'desc' },
       }),
       this.getWithdrawalConfig(),
+      this.prisma.roiAccrual.aggregate({
+        where: { userId, status: 'PENDING' },
+        _sum: { amount: true },
+        _count: { id: true },
+      }),
+      this.prisma.roiAccrual.findMany({
+        where: { userId },
+        include: { userPackage: { include: { package: { select: { name: true } } } } },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+      }),
+      this.prisma.userPackage.aggregate({
+        where: { userId, status: 'ACTIVE' },
+        _sum: { amount: true },
+      }),
+      this.prisma.commissionTransaction.aggregate({
+        where: {
+          beneficiaryId: userId,
+          status: 'APPROVED',
+          type: { in: ['GENERATION_BONUS', 'LEVEL_ROI'] },
+          createdAt: { gte: startOfUtcDay },
+        },
+        _sum: { amount: true },
+      }),
+      this.prisma.commissionRule.findUnique({ where: { key: 'PASSIVE_CAP_MULTIPLIER' } }),
+      this.prisma.commissionRule.findUnique({ where: { key: 'WORKING_CAP_MULTIPLIER' } }),
     ]);
+
+    const activeInvested = activePkgAgg._sum.amount || 0;
+    const passiveMult = passiveCapRule ? passiveCapRule.percentage : 2;
+    const workingMult = workingCapRule ? workingCapRule.percentage : 4;
 
     return {
       wallet,
       transactions,
       withdrawals,
       config,
+      pendingRoiAccrualTotal: Number((pendingAccrualAgg._sum.amount || 0).toFixed(2)),
+      pendingRoiAccrualCount: pendingAccrualAgg._count.id || 0,
+      recentRoiAccruals,
+      capSummary: {
+        activeInvested,
+        passiveEarned: wallet.tradingProfitBalance,
+        passiveCap: Number((activeInvested * passiveMult).toFixed(2)),
+        totalEarned: wallet.totalEarned,
+        workingCap: Number((activeInvested * workingMult).toFixed(2)),
+        dailyTeamEarned: Number((todayTeamAgg._sum.amount || 0).toFixed(2)),
+        dailyTeamCap: activeInvested,
+      },
     };
   }
 

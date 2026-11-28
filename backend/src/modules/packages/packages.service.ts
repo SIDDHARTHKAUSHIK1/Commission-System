@@ -106,6 +106,21 @@ export class PackagesService {
       throw new NotFoundException('Selected investment package is not available');
     }
 
+    // 30-second duplicate-purchase guard
+    const thirtySecondsAgo = new Date(Date.now() - 30_000);
+    const recentDuplicate = await this.prisma.userPackage.findFirst({
+      where: {
+        userId,
+        packageId: pkg.id,
+        createdAt: { gte: thirtySecondsAgo },
+      },
+    });
+    if (recentDuplicate) {
+      throw new BadRequestException(
+        'Duplicate purchase detected. Please wait 30 seconds before purchasing this package again.',
+      );
+    }
+
     const userPackage = await this.prisma.userPackage.create({
       data: {
         userId,

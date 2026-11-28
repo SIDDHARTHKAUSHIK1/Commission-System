@@ -229,11 +229,9 @@ export function AdminDashboard() {
                 Profit Cycle
               </h3>
               <p className="mt-1 text-xs text-slate-500">
-                Credits 5%–9% monthly ROI to all active package owners AND
-                automatically distributes 15-level ROI bonuses up their Sponsor
-                Tree.
+                Plan 4: Accrue daily ROI (8%–16%/mo ÷ 30) into pending accruals + 15-level ROI Generation, or credit pending accruals to wallets.
               </p>
-              <div className="mt-4 flex gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <input
                   id="admin-cycle-name"
                   name="cycleName"
@@ -249,16 +247,46 @@ export function AdminDashboard() {
                   onClick={() =>
                     runAction(
                       () =>
+                        apiFetch('/commissions/daily-roi-accrual', {
+                          method: 'POST',
+                        }),
+                      'Daily ROI accrued (pending monthly credit) & 15-level ROI Generation distributed!',
+                    )
+                  }
+                  className="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  Run Daily ROI Accrual
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    runAction(
+                      () =>
+                        apiFetch('/commissions/monthly-roi-payout', {
+                          method: 'POST',
+                        }),
+                      'Monthly ROI Payout credited pending accruals to member wallets!',
+                    )
+                  }
+                  className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  ROI Monthly Payout
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    runAction(
+                      () =>
                         apiFetch('/commissions/trading-cycle', {
                           method: 'POST',
                           body: JSON.stringify({ cycleName }),
                         }),
-                      'Trading Profit & 15-level ROI distributed successfully!',
+                      'Direct Trading Profit cycle distributed successfully!',
                     )
                   }
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                 >
-                  Run Cycle
+                  Direct Cycle
                 </button>
               </div>
             </div>

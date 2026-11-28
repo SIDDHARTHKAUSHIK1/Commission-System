@@ -8,10 +8,58 @@ async function main() {
     where: { email: 'admin@dynex.io' },
   });
   if (existingAdmin) {
-    // Ensure new policy rules and rank perks exist on already-seeded DBs
+    // Sync Plan 4 packages, rules, policy settings, and rank perks on already-seeded DBs
+    const plan4Packages: Record<string, { monthlyRoiPercent: number; description: string }> = {
+      Starter: { monthlyRoiPercent: 8, description: 'Plan 4 entry package with 8% monthly ROI (~0.27%/day)' },
+      Basic: { monthlyRoiPercent: 10, description: 'Plan 4 standard package with 10% monthly ROI (~0.33%/day)' },
+      Pro: { monthlyRoiPercent: 12, description: 'Plan 4 growth package with 12% monthly ROI (0.40%/day)' },
+      Premium: { monthlyRoiPercent: 14, description: 'Plan 4 high-yield package with 14% monthly ROI (~0.47%/day)' },
+      Elite: { monthlyRoiPercent: 16, description: 'Plan 4 top-tier package with 16% monthly ROI (~0.53%/day)' },
+    };
+    for (const [name, info] of Object.entries(plan4Packages)) {
+      await prisma.package.updateMany({ where: { name }, data: info });
+    }
+
+    const plan4Rules = [
+      { key: 'DIRECT_SPONSOR_0', type: 'DIRECT_SPONSOR', level: 0, percentage: 0, label: 'Direct Sponsor Bonus (% — 0% in Plan 4)' },
+      { key: 'GENERATION_BONUS_1', type: 'GENERATION_BONUS', level: 1, percentage: 5, label: 'Sales Generation Level 1 (%)' },
+      { key: 'GENERATION_BONUS_2', type: 'GENERATION_BONUS', level: 2, percentage: 3, label: 'Sales Generation Level 2 (%)' },
+      { key: 'GENERATION_BONUS_3', type: 'GENERATION_BONUS', level: 3, percentage: 2, label: 'Sales Generation Level 3 (%)' },
+      { key: 'GENERATION_BONUS_4', type: 'GENERATION_BONUS', level: 4, percentage: 1, label: 'Sales Generation Level 4 (%)' },
+      { key: 'GENERATION_BONUS_5', type: 'GENERATION_BONUS', level: 5, percentage: 0.5, label: 'Sales Generation Level 5 (%)' },
+      ...Array.from({ length: 5 }, (_, idx) => ({
+        key: `GENERATION_BONUS_${idx + 6}`,
+        type: 'GENERATION_BONUS',
+        level: idx + 6,
+        percentage: 0.2,
+        label: `Sales Generation Level ${idx + 6} (%)`,
+      })),
+      { key: 'LEVEL_ROI_1', type: 'LEVEL_ROI', level: 1, percentage: 10, label: 'ROI Generation Level 1 (%)' },
+      { key: 'LEVEL_ROI_2', type: 'LEVEL_ROI', level: 2, percentage: 5, label: 'ROI Generation Level 2 (%)' },
+      { key: 'LEVEL_ROI_3', type: 'LEVEL_ROI', level: 3, percentage: 3, label: 'ROI Generation Level 3 (%)' },
+      { key: 'LEVEL_ROI_4', type: 'LEVEL_ROI', level: 4, percentage: 2, label: 'ROI Generation Level 4 (%)' },
+      { key: 'LEVEL_ROI_5', type: 'LEVEL_ROI', level: 5, percentage: 2, label: 'ROI Generation Level 5 (%)' },
+      ...Array.from({ length: 10 }, (_, idx) => ({
+        key: `LEVEL_ROI_${idx + 6}`,
+        type: 'LEVEL_ROI',
+        level: idx + 6,
+        percentage: 1,
+        label: `ROI Generation Level ${idx + 6} (%)`,
+      })),
+    ];
+    for (const r of plan4Rules) {
+      await prisma.commissionRule.upsert({
+        where: { key: r.key },
+        update: { percentage: r.percentage, label: r.label },
+        create: r,
+      });
+    }
+
     const extraRules = [
       { key: 'WITHDRAWAL_DAY', type: 'SYSTEM_CONFIG', level: 0, percentage: 7, label: 'Allowed Withdrawal Day of Month (1-28)' },
       { key: 'ENFORCE_WITHDRAWAL_SCHEDULE', type: 'SYSTEM_CONFIG', level: 0, percentage: 1, label: 'Enforce Monthly Withdrawal Day (1 = On, 0 = Off)' },
+      { key: 'PASSIVE_CAP_MULTIPLIER', type: 'SYSTEM_CONFIG', level: 0, percentage: 2, label: 'Plan 4 Passive (ROI) Cap Multiplier (x)' },
+      { key: 'WORKING_CAP_MULTIPLIER', type: 'SYSTEM_CONFIG', level: 0, percentage: 4, label: 'Plan 4 Working/Total Cap Multiplier (x)' },
     ];
     for (const r of extraRules) {
       await prisma.commissionRule.upsert({ where: { key: r.key }, update: {}, create: r });
@@ -25,7 +73,7 @@ async function main() {
     for (const [name, perkDescription] of Object.entries(perkMap)) {
       await prisma.rank.updateMany({ where: { name, perkDescription: '' }, data: { perkDescription } });
     }
-    console.log('Database already seeded. Synced policy rules & perks.');
+    console.log('Database already seeded. Synced Plan 4 rules, packages & perks.');
     return;
   }
 
@@ -47,13 +95,13 @@ async function main() {
   await prisma.commissionRule.deleteMany();
   await prisma.rank.deleteMany();
 
-  // 1. Packages
+  // 1. Packages (Plan 4: up to 16% monthly ROI)
   const packagesData = [
-    { name: 'Starter', amount: 100, monthlyRoiPercent: 5, description: 'Entry level package with 5% monthly trading ROI' },
-    { name: 'Basic', amount: 300, monthlyRoiPercent: 6, description: 'Standard starter package with 6% monthly trading ROI' },
-    { name: 'Pro', amount: 500, monthlyRoiPercent: 7, description: 'Popular growth package with 7% monthly trading ROI' },
-    { name: 'Premium', amount: 1000, monthlyRoiPercent: 8, description: 'High-yield package with 8% monthly trading ROI' },
-    { name: 'Elite', amount: 2000, monthlyRoiPercent: 9, description: 'Top-tier executive package with 9% monthly trading ROI' },
+    { name: 'Starter', amount: 100, monthlyRoiPercent: 8, description: 'Plan 4 entry package with 8% monthly ROI (~0.27%/day)' },
+    { name: 'Basic', amount: 300, monthlyRoiPercent: 10, description: 'Plan 4 standard package with 10% monthly ROI (~0.33%/day)' },
+    { name: 'Pro', amount: 500, monthlyRoiPercent: 12, description: 'Plan 4 growth package with 12% monthly ROI (0.40%/day)' },
+    { name: 'Premium', amount: 1000, monthlyRoiPercent: 14, description: 'Plan 4 high-yield package with 14% monthly ROI (~0.47%/day)' },
+    { name: 'Elite', amount: 2000, monthlyRoiPercent: 16, description: 'Plan 4 top-tier package with 16% monthly ROI (~0.53%/day)' },
   ];
 
   const packages: Record<string, any> = {};
@@ -61,43 +109,40 @@ async function main() {
     packages[p.name] = await prisma.package.create({ data: p });
   }
 
-  // 2. Commission Rules
+  // 2. Commission Rules (Plan 4)
   const rules = [
-    { key: 'DIRECT_SPONSOR_0', type: 'DIRECT_SPONSOR', level: 0, percentage: 5, label: 'Direct Sponsor Bonus (%)' },
-    { key: 'GENERATION_BONUS_1', type: 'GENERATION_BONUS', level: 1, percentage: 6, label: 'Generation Level 1 (%)' },
-    { key: 'GENERATION_BONUS_2', type: 'GENERATION_BONUS', level: 2, percentage: 3, label: 'Generation Level 2 (%)' },
-    { key: 'GENERATION_BONUS_3', type: 'GENERATION_BONUS', level: 3, percentage: 2, label: 'Generation Level 3 (%)' },
-    { key: 'GENERATION_BONUS_4', type: 'GENERATION_BONUS', level: 4, percentage: 1, label: 'Generation Level 4 (%)' },
-    { key: 'GENERATION_BONUS_5', type: 'GENERATION_BONUS', level: 5, percentage: 1, label: 'Generation Level 5 (%)' },
-    { key: 'GENERATION_BONUS_6', type: 'GENERATION_BONUS', level: 6, percentage: 0.5, label: 'Generation Level 6 (%)' },
-    { key: 'GENERATION_BONUS_7', type: 'GENERATION_BONUS', level: 7, percentage: 0.5, label: 'Generation Level 7 (%)' },
-    { key: 'GENERATION_BONUS_8', type: 'GENERATION_BONUS', level: 8, percentage: 0.4, label: 'Generation Level 8 (%)' },
-    { key: 'GENERATION_BONUS_9', type: 'GENERATION_BONUS', level: 9, percentage: 0.3, label: 'Generation Level 9 (%)' },
-    { key: 'GENERATION_BONUS_10', type: 'GENERATION_BONUS', level: 10, percentage: 0.3, label: 'Generation Level 10 (%)' },
-    { key: 'LEVEL_ROI_1', type: 'LEVEL_ROI', level: 1, percentage: 10, label: 'ROI Level 1 (%)' },
-    { key: 'LEVEL_ROI_2', type: 'LEVEL_ROI', level: 2, percentage: 5, label: 'ROI Level 2 (%)' },
-    { key: 'LEVEL_ROI_3', type: 'LEVEL_ROI', level: 3, percentage: 3, label: 'ROI Level 3 (%)' },
-    { key: 'LEVEL_ROI_4', type: 'LEVEL_ROI', level: 4, percentage: 1.5, label: 'ROI Level 4 (%)' },
-    { key: 'LEVEL_ROI_5', type: 'LEVEL_ROI', level: 5, percentage: 1.5, label: 'ROI Level 5 (%)' },
+    { key: 'DIRECT_SPONSOR_0', type: 'DIRECT_SPONSOR', level: 0, percentage: 0, label: 'Direct Sponsor Bonus (% — 0% in Plan 4)' },
+    { key: 'GENERATION_BONUS_1', type: 'GENERATION_BONUS', level: 1, percentage: 5, label: 'Sales Generation Level 1 (%)' },
+    { key: 'GENERATION_BONUS_2', type: 'GENERATION_BONUS', level: 2, percentage: 3, label: 'Sales Generation Level 2 (%)' },
+    { key: 'GENERATION_BONUS_3', type: 'GENERATION_BONUS', level: 3, percentage: 2, label: 'Sales Generation Level 3 (%)' },
+    { key: 'GENERATION_BONUS_4', type: 'GENERATION_BONUS', level: 4, percentage: 1, label: 'Sales Generation Level 4 (%)' },
+    { key: 'GENERATION_BONUS_5', type: 'GENERATION_BONUS', level: 5, percentage: 0.5, label: 'Sales Generation Level 5 (%)' },
     ...Array.from({ length: 5 }, (_, idx) => ({
+      key: `GENERATION_BONUS_${idx + 6}`,
+      type: 'GENERATION_BONUS',
+      level: idx + 6,
+      percentage: 0.2,
+      label: `Sales Generation Level ${idx + 6} (%)`,
+    })),
+    { key: 'LEVEL_ROI_1', type: 'LEVEL_ROI', level: 1, percentage: 10, label: 'ROI Generation Level 1 (%)' },
+    { key: 'LEVEL_ROI_2', type: 'LEVEL_ROI', level: 2, percentage: 5, label: 'ROI Generation Level 2 (%)' },
+    { key: 'LEVEL_ROI_3', type: 'LEVEL_ROI', level: 3, percentage: 3, label: 'ROI Generation Level 3 (%)' },
+    { key: 'LEVEL_ROI_4', type: 'LEVEL_ROI', level: 4, percentage: 2, label: 'ROI Generation Level 4 (%)' },
+    { key: 'LEVEL_ROI_5', type: 'LEVEL_ROI', level: 5, percentage: 2, label: 'ROI Generation Level 5 (%)' },
+    ...Array.from({ length: 10 }, (_, idx) => ({
       key: `LEVEL_ROI_${idx + 6}`,
       type: 'LEVEL_ROI',
       level: idx + 6,
-      percentage: 0.5,
-      label: `ROI Level ${idx + 6} (%)`,
-    })),
-    ...Array.from({ length: 5 }, (_, idx) => ({
-      key: `LEVEL_ROI_${idx + 11}`,
-      type: 'LEVEL_ROI',
-      level: idx + 11,
-      percentage: 0.3,
-      label: `ROI Level ${idx + 11} (%)`,
+      percentage: 1,
+      label: `ROI Generation Level ${idx + 6} (%)`,
     })),
     { key: 'BALANCE_RATIO', type: 'SYSTEM_CONFIG', level: 0, percentage: 0.6, label: 'Minimum Left/Right Balance Ratio (0.60 = 60:40)' },
     { key: 'WITHDRAWAL_FEE_PERCENT', type: 'SYSTEM_CONFIG', level: 0, percentage: 5, label: 'Withdrawal Admin Fee (%)' },
     { key: 'MIN_WITHDRAWAL', type: 'SYSTEM_CONFIG', level: 0, percentage: 10, label: 'Minimum Withdrawal ($)' },
     { key: 'WITHDRAWAL_DAY', type: 'SYSTEM_CONFIG', level: 0, percentage: 7, label: 'Allowed Withdrawal Day of Month (1-28)' },
     { key: 'ENFORCE_WITHDRAWAL_SCHEDULE', type: 'SYSTEM_CONFIG', level: 0, percentage: 1, label: 'Enforce Monthly Withdrawal Day (1 = On, 0 = Off)' },
+    { key: 'PASSIVE_CAP_MULTIPLIER', type: 'SYSTEM_CONFIG', level: 0, percentage: 2, label: 'Plan 4 Passive (ROI) Cap Multiplier (x)' },
+    { key: 'WORKING_CAP_MULTIPLIER', type: 'SYSTEM_CONFIG', level: 0, percentage: 4, label: 'Plan 4 Working/Total Cap Multiplier (x)' },
   ];
 
   for (const r of rules) {
