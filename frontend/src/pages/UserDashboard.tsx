@@ -374,10 +374,12 @@ export function UserDashboard({
             </h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label htmlFor="pkg-pay-method" className="mb-1 block text-xs font-semibold text-slate-700">
                   Payment Method
                 </label>
                 <select
+                  id="pkg-pay-method"
+                  name="pkgPayMethod"
                   value={pkgPayMethod}
                   onChange={(e) => setPkgPayMethod(e.target.value as any)}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -395,10 +397,12 @@ export function UserDashboard({
                 </p>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label htmlFor="pkg-pay-ref" className="mb-1 block text-xs font-semibold text-slate-700">
                   Transaction Hash / Payment Reference (Required for Approval)
                 </label>
                 <input
+                  id="pkg-pay-ref"
+                  name="pkgPayRef"
                   type="text"
                   value={pkgPayRef}
                   onChange={(e) => setPkgPayRef(e.target.value)}
@@ -544,6 +548,9 @@ export function UserDashboard({
                 Commission History
               </h3>
               <select
+                id="comm-filter"
+                name="commFilter"
+                aria-label="Filter commission history by type"
                 value={commFilter}
                 onChange={(e) => setCommFilter(e.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm"
@@ -883,6 +890,9 @@ export function UserDashboard({
               </p>
               <form onSubmit={handleSubmitKyc} className="mt-3 grid gap-3 sm:grid-cols-4">
                 <select
+                  id="kyc-doc-type"
+                  name="kycDocType"
+                  aria-label="KYC Document Type"
                   value={kycDocType}
                   onChange={(e) => setKycDocType(e.target.value)}
                   className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-slate-800"
@@ -892,6 +902,9 @@ export function UserDashboard({
                   <option value="Driver License">Driver&apos;s License</option>
                 </select>
                 <input
+                  id="kyc-doc-num"
+                  name="kycDocNum"
+                  aria-label="Document or ID Number"
                   type="text"
                   required
                   value={kycDocNum}
@@ -900,6 +913,9 @@ export function UserDashboard({
                   className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-slate-800"
                 />
                 <input
+                  id="kyc-notes"
+                  name="kycNotes"
+                  aria-label="KYC Full Name or Notes"
                   type="text"
                   value={kycNotes}
                   onChange={(e) => setKycNotes(e.target.value)}
@@ -948,10 +964,12 @@ export function UserDashboard({
 
             <form onSubmit={handleWithdraw} className="mt-4 space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label htmlFor="wd-amount" className="mb-1 block text-xs font-semibold text-slate-700">
                   Amount to Withdraw ($)
                 </label>
                 <input
+                  id="wd-amount"
+                  name="wdAmount"
                   type="number"
                   min={walletData.config.minWithdrawal}
                   step="0.01"
@@ -963,10 +981,12 @@ export function UserDashboard({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label htmlFor="wd-method" className="mb-1 block text-xs font-semibold text-slate-700">
                   Payout Method
                 </label>
                 <select
+                  id="wd-method"
+                  name="wdMethod"
                   value={wdMethod}
                   onChange={(e) => setWdMethod(e.target.value as any)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -979,10 +999,12 @@ export function UserDashboard({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label htmlFor="wd-details" className="mb-1 block text-xs font-semibold text-slate-700">
                   Account / Wallet Details
                 </label>
                 <input
+                  id="wd-details"
+                  name="wdDetails"
                   type="text"
                   required
                   value={wdDetails}

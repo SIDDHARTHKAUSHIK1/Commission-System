@@ -110,10 +110,12 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">
+              <label htmlFor="auth-name" className="mb-1 block text-sm font-medium text-slate-700">
                 Full Name
               </label>
               <input
+                id="auth-name"
+                name="name"
                 type="text"
                 required
                 value={name}
@@ -125,10 +127,12 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
           )}
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="auth-email" className="mb-1 block text-sm font-medium text-slate-700">
               Email Address
             </label>
             <input
+              id="auth-email"
+              name="email"
               type="email"
               required
               autoComplete="email"
@@ -140,10 +144,12 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="auth-password" className="mb-1 block text-sm font-medium text-slate-700">
               Password
             </label>
             <input
+              id="auth-password"
+              name="password"
               type="password"
               required
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -156,11 +162,13 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
 
           {mode === 'register' && (
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">
+              <label htmlFor="auth-sponsor-code" className="mb-1 block text-sm font-medium text-slate-700">
                 Referral / Sponsor Code{' '}
                 <span className="font-normal text-slate-400">(Optional)</span>
               </label>
               <input
+                id="auth-sponsor-code"
+                name="sponsorCode"
                 type="text"
                 value={sponsorCode}
                 onChange={(e) => setSponsorCode(e.target.value)}

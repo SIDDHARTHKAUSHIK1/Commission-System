@@ -235,6 +235,9 @@ export function AdminDashboard() {
               </p>
               <div className="mt-4 flex gap-2">
                 <input
+                  id="admin-cycle-name"
+                  name="cycleName"
+                  aria-label="Trading cycle name"
                   type="text"
                   value={cycleName}
                   onChange={(e) => setCycleName(e.target.value)}
@@ -376,6 +379,9 @@ export function AdminDashboard() {
                       </td>
                       <td className="py-3">
                         <select
+                          id={`kyc-status-${u.id}`}
+                          name={`kycStatus-${u.id}`}
+                          aria-label={`KYC status for ${u.name}`}
                           value={u.kycStatus}
                           onChange={(e) =>
                             runAction(
@@ -414,6 +420,9 @@ export function AdminDashboard() {
                 Inspect Member Trees
               </h3>
               <select
+                id="admin-tree-user"
+                name="selectedTreeUser"
+                aria-label="Select member to inspect trees"
                 value={selectedTreeUser}
                 onChange={(e) => setSelectedTreeUser(e.target.value)}
                 className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm"
@@ -451,6 +460,9 @@ export function AdminDashboard() {
             </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-4">
               <select
+                id="place-user-id"
+                name="placeUserId"
+                aria-label="Select member to place"
                 value={placeUserId}
                 onChange={(e) => setPlaceUserId(e.target.value)}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -463,6 +475,9 @@ export function AdminDashboard() {
                 ))}
               </select>
               <select
+                id="place-parent-id"
+                name="placeParentId"
+                aria-label="Select parent node"
                 value={placeParentId}
                 onChange={(e) => setPlaceParentId(e.target.value)}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -475,6 +490,9 @@ export function AdminDashboard() {
                 ))}
               </select>
               <select
+                id="place-side"
+                name="placeSide"
+                aria-label="Select placement side"
                 value={placeSide}
                 onChange={(e) => setPlaceSide(e.target.value as 'LEFT' | 'RIGHT')}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -609,10 +627,12 @@ export function AdminDashboard() {
                   <p className="text-lg font-extrabold text-indigo-600">
                     ${p.amount}
                   </p>
-                  <label className="mt-2 block text-xs text-slate-500">
+                  <label htmlFor={`pkg-roi-${p.id}`} className="mt-2 block text-xs text-slate-500">
                     Monthly ROI (%)
                   </label>
                   <input
+                    id={`pkg-roi-${p.id}`}
+                    name={`pkgRoi-${p.id}`}
                     type="number"
                     step="0.5"
                     defaultValue={p.monthlyRoiPercent}
@@ -658,6 +678,9 @@ export function AdminDashboard() {
               className="mt-6 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-4"
             >
               <input
+                id="new-pkg-name"
+                name="newPkgName"
+                aria-label="New Package Name"
                 type="text"
                 required
                 placeholder="New Package Name"
@@ -666,6 +689,9 @@ export function AdminDashboard() {
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
               <input
+                id="new-pkg-amount"
+                name="newPkgAmount"
+                aria-label="New Package Amount ($)"
                 type="number"
                 required
                 min="1"
@@ -675,6 +701,9 @@ export function AdminDashboard() {
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
               <input
+                id="new-pkg-roi"
+                name="newPkgRoi"
+                aria-label="New Package Monthly ROI (%)"
                 type="number"
                 required
                 min="0.1"
@@ -845,10 +874,12 @@ export function AdminDashboard() {
                   key={r.id}
                   className="rounded-xl border border-slate-200 p-3"
                 >
-                  <p className="text-xs font-semibold text-slate-700">
+                  <label htmlFor={`rule-${r.id}`} className="block text-xs font-semibold text-slate-700">
                     {r.label}
-                  </p>
+                  </label>
                   <input
+                    id={`rule-${r.id}`}
+                    name={`rule-${r.key}`}
                     type="number"
                     step="0.05"
                     defaultValue={r.percentage}
@@ -1028,6 +1059,9 @@ export function AdminDashboard() {
               className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-5"
             >
               <input
+                id="new-rank-name"
+                name="newRankName"
+                aria-label="Rank Name"
                 type="text"
                 required
                 placeholder="Rank Name"
@@ -1036,6 +1070,9 @@ export function AdminDashboard() {
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
               <input
+                id="new-rank-vol"
+                name="newRankVol"
+                aria-label="Min Total Volume ($)"
                 type="number"
                 required
                 min="1"
@@ -1045,6 +1082,9 @@ export function AdminDashboard() {
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
               <input
+                id="new-rank-reward"
+                name="newRankReward"
+                aria-label="Reward Amount ($)"
                 type="number"
                 required
                 min="0"
@@ -1054,6 +1094,9 @@ export function AdminDashboard() {
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
               <input
+                id="new-rank-perk"
+                name="newRankPerk"
+                aria-label="Non-Cash Perk (optional)"
                 type="text"
                 placeholder="Non-Cash Perk (optional)"
                 value={newRankPerk}
