@@ -51,23 +51,30 @@ async function main() {
     { key: 'GENERATION_BONUS_2', type: 'GENERATION_BONUS', level: 2, percentage: 3, label: 'Generation Level 2 (%)' },
     { key: 'GENERATION_BONUS_3', type: 'GENERATION_BONUS', level: 3, percentage: 2, label: 'Generation Level 3 (%)' },
     { key: 'GENERATION_BONUS_4', type: 'GENERATION_BONUS', level: 4, percentage: 1, label: 'Generation Level 4 (%)' },
-    { key: 'GENERATION_BONUS_5', type: 'GENERATION_BONUS', level: 5, percentage: 0.75, label: 'Generation Level 5 (%)' },
+    { key: 'GENERATION_BONUS_5', type: 'GENERATION_BONUS', level: 5, percentage: 1, label: 'Generation Level 5 (%)' },
     { key: 'GENERATION_BONUS_6', type: 'GENERATION_BONUS', level: 6, percentage: 0.5, label: 'Generation Level 6 (%)' },
     { key: 'GENERATION_BONUS_7', type: 'GENERATION_BONUS', level: 7, percentage: 0.5, label: 'Generation Level 7 (%)' },
-    { key: 'GENERATION_BONUS_8', type: 'GENERATION_BONUS', level: 8, percentage: 0.5, label: 'Generation Level 8 (%)' },
-    { key: 'GENERATION_BONUS_9', type: 'GENERATION_BONUS', level: 9, percentage: 0.4, label: 'Generation Level 9 (%)' },
-    { key: 'GENERATION_BONUS_10', type: 'GENERATION_BONUS', level: 10, percentage: 0.35, label: 'Generation Level 10 (%)' },
+    { key: 'GENERATION_BONUS_8', type: 'GENERATION_BONUS', level: 8, percentage: 0.4, label: 'Generation Level 8 (%)' },
+    { key: 'GENERATION_BONUS_9', type: 'GENERATION_BONUS', level: 9, percentage: 0.3, label: 'Generation Level 9 (%)' },
+    { key: 'GENERATION_BONUS_10', type: 'GENERATION_BONUS', level: 10, percentage: 0.3, label: 'Generation Level 10 (%)' },
     { key: 'LEVEL_ROI_1', type: 'LEVEL_ROI', level: 1, percentage: 10, label: 'ROI Level 1 (%)' },
     { key: 'LEVEL_ROI_2', type: 'LEVEL_ROI', level: 2, percentage: 5, label: 'ROI Level 2 (%)' },
     { key: 'LEVEL_ROI_3', type: 'LEVEL_ROI', level: 3, percentage: 3, label: 'ROI Level 3 (%)' },
-    { key: 'LEVEL_ROI_4', type: 'LEVEL_ROI', level: 4, percentage: 2, label: 'ROI Level 4 (%)' },
-    { key: 'LEVEL_ROI_5', type: 'LEVEL_ROI', level: 5, percentage: 1, label: 'ROI Level 5 (%)' },
-    ...Array.from({ length: 10 }, (_, idx) => ({
+    { key: 'LEVEL_ROI_4', type: 'LEVEL_ROI', level: 4, percentage: 1.5, label: 'ROI Level 4 (%)' },
+    { key: 'LEVEL_ROI_5', type: 'LEVEL_ROI', level: 5, percentage: 1.5, label: 'ROI Level 5 (%)' },
+    ...Array.from({ length: 5 }, (_, idx) => ({
       key: `LEVEL_ROI_${idx + 6}`,
       type: 'LEVEL_ROI',
       level: idx + 6,
-      percentage: 0.4,
+      percentage: 0.5,
       label: `ROI Level ${idx + 6} (%)`,
+    })),
+    ...Array.from({ length: 5 }, (_, idx) => ({
+      key: `LEVEL_ROI_${idx + 11}`,
+      type: 'LEVEL_ROI',
+      level: idx + 11,
+      percentage: 0.3,
+      label: `ROI Level ${idx + 11} (%)`,
     })),
     { key: 'BALANCE_RATIO', type: 'SYSTEM_CONFIG', level: 0, percentage: 0.6, label: 'Minimum Left/Right Balance Ratio (0.60 = 60:40)' },
     { key: 'WITHDRAWAL_FEE_PERCENT', type: 'SYSTEM_CONFIG', level: 0, percentage: 5, label: 'Withdrawal Admin Fee (%)' },
@@ -78,12 +85,15 @@ async function main() {
     await prisma.commissionRule.create({ data: r });
   }
 
-  // 3. Ranks
+  // 3. Ranks (60:40 split)
   const ranks = [
-    { name: 'Bronze Partner', minTotalVolume: 2000, minSideRatio: 0.6, rewardAmount: 100, badgeColor: '#CD7F32', sortOrder: 1 },
-    { name: 'Silver Leader', minTotalVolume: 5000, minSideRatio: 0.6, rewardAmount: 250, badgeColor: '#94A3B8', sortOrder: 2 },
-    { name: 'Gold Director', minTotalVolume: 15000, minSideRatio: 0.6, rewardAmount: 750, badgeColor: '#EAB308', sortOrder: 3 },
-    { name: 'Diamond Executive', minTotalVolume: 50000, minSideRatio: 0.6, rewardAmount: 2500, badgeColor: '#06B6D4', sortOrder: 4 },
+    { name: 'STAR', minTotalVolume: 5000, minSideRatio: 0.6, rewardAmount: 150, badgeColor: '#CD7F32', sortOrder: 1 },
+    { name: 'MASTER', minTotalVolume: 15000, minSideRatio: 0.6, rewardAmount: 400, badgeColor: '#94A3B8', sortOrder: 2 },
+    { name: 'SUPERSTAR', minTotalVolume: 35000, minSideRatio: 0.6, rewardAmount: 1000, badgeColor: '#3B82F6', sortOrder: 3 },
+    { name: 'RUBY', minTotalVolume: 100000, minSideRatio: 0.6, rewardAmount: 3000, badgeColor: '#EF4444', sortOrder: 4 },
+    { name: 'DIAMOND', minTotalVolume: 250000, minSideRatio: 0.6, rewardAmount: 5000, badgeColor: '#06B6D4', sortOrder: 5 },
+    { name: 'CROWN DIAMOND', minTotalVolume: 600000, minSideRatio: 0.6, rewardAmount: 10000, badgeColor: '#8B5CF6', sortOrder: 6 },
+    { name: 'DYNEX KING', minTotalVolume: 1500000, minSideRatio: 0.6, rewardAmount: 50000, badgeColor: '#EAB308', sortOrder: 7 },
   ];
   for (const rank of ranks) {
     await prisma.rank.create({ data: rank });
